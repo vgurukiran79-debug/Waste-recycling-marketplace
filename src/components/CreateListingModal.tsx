@@ -8,6 +8,8 @@ interface CreateListingModalProps {
   onAddListing: (listing: Listing) => void;
 }
 
+const PRICE_PRESETS = ['Free / Pickup Only', '₹250 total', '₹500 total', '₹25 / kg'];
+
 export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   isOpen,
   onClose,
@@ -20,7 +22,6 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   const [price, setPrice] = useState('');
   const [condition, setCondition] = useState('');
   const [description, setDescription] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
@@ -32,7 +33,6 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
     }
   }, [isOpen]);
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -44,6 +44,15 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const normalizeRupeePrice = (raw: string) => {
+    const trimmed = raw.trim();
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+      const formatted = Number(trimmed).toLocaleString('en-IN');
+      return `₹${formatted}`;
+    }
+    return trimmed;
+  };
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
@@ -63,7 +72,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
     }
 
     if (!price.trim()) {
-      newErrors.price = 'Indicative asking price is required (e.g. "$15", "Free").';
+      newErrors.price = 'Indicative asking price is required (e.g. ₹500 total, ₹20 / kg, or Free).';
     }
 
     setErrors(newErrors);
@@ -83,10 +92,10 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
       category: materialType,
       quantity: quantity.trim(),
       location: location.trim(),
-      price: price.trim(),
+      price: normalizeRupeePrice(price),
       condition: condition.trim() || undefined,
       description: description.trim() || undefined,
-      contactPerson: contactPerson.trim() || 'Community Recycler',
+      contactPerson: 'Community Contributor',
       isDemo: false,
       createdAt: Date.now(),
     };
@@ -94,20 +103,17 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
     onAddListing(newListing);
     setSubmittedSuccess(true);
 
-    // Reset form fields
     setTitle('');
     setQuantity('');
     setLocation('');
     setPrice('');
     setCondition('');
     setDescription('');
-    setContactPerson('');
 
-    // Auto close after brief display
     setTimeout(() => {
       onClose();
       setSubmittedSuccess(false);
-    }, 1500);
+    }, 1200);
   };
 
   return (
@@ -116,9 +122,10 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
+      onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden my-8"
+        className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden my-8 animate-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -132,14 +139,15 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 List Recyclable Waste
               </h2>
               <p className="text-xs text-stone-500">
-                Add materials for local reuse, scrap collection, or recycling
+                Add materials in ₹ for local reuse, collection, or recycling
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -154,57 +162,56 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
             </div>
             <div className="space-y-1">
               <h3 className="font-display font-bold text-lg text-stone-900">
-                Listing Created Successfully!
+                Listing Created Successfully
               </h3>
               <p className="text-xs text-stone-600 max-w-xs mx-auto">
-                Saved to your browser storage. It is now visible on the marketplace.
+                Saved to your browser storage. It is now live on the marketplace feed.
               </p>
             </div>
           </div>
         ) : (
-          /* Create Form */
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {/* Top Error Alert if any */}
             {Object.keys(errors).length > 0 && (
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                <span>Please fill in all required fields marked below.</span>
+                <span>Please complete the required fields highlighted below.</span>
               </div>
             )}
 
             {/* Material Category Selection */}
             <div>
               <label htmlFor="materialType" className="block text-xs font-semibold text-stone-800 mb-1">
-                Material Category <span className="text-rose-500">*</span>
+                Material Type <span className="text-rose-500">*</span>
               </label>
               <select
                 id="materialType"
                 value={materialType}
-                onChange={(e) => setMaterialType(e.target.value as any)}
-                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] focus:border-transparent text-stone-800"
+                onChange={(e) => setMaterialType(e.target.value as 'paper' | 'plastic' | 'metal' | 'ewaste')}
+                className="w-full px-3 py-2 min-h-[40px] text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-800"
               >
                 <option value="paper">Paper & Cardboard</option>
-                <option value="plastic">Plastic Polymers</option>
+                <option value="plastic">Plastic</option>
                 <option value="metal">Metal & Aluminium</option>
                 <option value="ewaste">Electronic Waste</option>
               </select>
             </div>
 
-            {/* Title / Description */}
+            {/* Title */}
             <div>
               <label htmlFor="listingTitle" className="block text-xs font-semibold text-stone-800 mb-1">
-                Listing Title / Material Description <span className="text-rose-500">*</span>
+                Listing Title <span className="text-rose-500">*</span>
               </label>
               <input
                 id="listingTitle"
                 type="text"
                 value={title}
+                aria-invalid={Boolean(errors.title)}
                 onChange={(e) => {
                   setTitle(e.target.value);
                   if (errors.title) setErrors((prev) => ({ ...prev, title: '' }));
                 }}
                 placeholder="e.g. Clean Flattened Corrugated Cardboard Bales"
-                className={`w-full px-3 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
+                className={`w-full px-3 py-2 min-h-[40px] text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
                   errors.title ? 'border-rose-300 ring-1 ring-rose-200' : 'border-stone-300'
                 }`}
               />
@@ -217,18 +224,19 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="quantity" className="block text-xs font-semibold text-stone-800 mb-1">
-                  Quantity Available <span className="text-rose-500">*</span>
+                  Quantity <span className="text-rose-500">*</span>
                 </label>
                 <input
                   id="quantity"
                   type="text"
                   value={quantity}
+                  aria-invalid={Boolean(errors.quantity)}
                   onChange={(e) => {
                     setQuantity(e.target.value);
                     if (errors.quantity) setErrors((prev) => ({ ...prev, quantity: '' }));
                   }}
                   placeholder="e.g. 50 kg or 30 boxes"
-                  className={`w-full px-3 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
+                  className={`w-full px-3 py-2 min-h-[40px] text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
                     errors.quantity ? 'border-rose-300 ring-1 ring-rose-200' : 'border-stone-300'
                   }`}
                 />
@@ -239,18 +247,19 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
 
               <div>
                 <label htmlFor="price" className="block text-xs font-semibold text-stone-800 mb-1">
-                  Indicative Asking Price <span className="text-rose-500">*</span>
+                  Asking Price (₹) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   id="price"
                   type="text"
                   value={price}
+                  aria-invalid={Boolean(errors.price)}
                   onChange={(e) => {
                     setPrice(e.target.value);
                     if (errors.price) setErrors((prev) => ({ ...prev, price: '' }));
                   }}
-                  placeholder="e.g. $15 total or Free"
-                  className={`w-full px-3 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
+                  placeholder="e.g. ₹500 total, ₹20 / kg, or Free"
+                  className={`w-full px-3 py-2 min-h-[40px] text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
                     errors.price ? 'border-rose-300 ring-1 ring-rose-200' : 'border-stone-300'
                   }`}
                 />
@@ -260,21 +269,44 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               </div>
             </div>
 
+            {/* Quick Rupee Price Presets */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-stone-500 mr-1">Quick fill:</span>
+              {PRICE_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setPrice(preset);
+                    if (errors.price) setErrors((prev) => ({ ...prev, price: '' }));
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer ${
+                    price === preset
+                      ? 'bg-[#E8F5E9] border-[#2D6A4F]/40 text-[#1B4332] font-semibold'
+                      : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
             {/* Location */}
             <div>
               <label htmlFor="location" className="block text-xs font-semibold text-stone-800 mb-1">
-                Collection Location / Campus Depot <span className="text-rose-500">*</span>
+                Location / Campus Depot <span className="text-rose-500">*</span>
               </label>
               <input
                 id="location"
                 type="text"
                 value={location}
+                aria-invalid={Boolean(errors.location)}
                 onChange={(e) => {
                   setLocation(e.target.value);
                   if (errors.location) setErrors((prev) => ({ ...prev, location: '' }));
                 }}
-                placeholder="e.g. North Campus Logistics Depot Bay 2"
-                className={`w-full px-3 py-2 text-sm bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
+                placeholder="e.g. North Campus Logistics Bay 2"
+                className={`w-full px-3 py-2 min-h-[40px] text-sm bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 ${
                   errors.location ? 'border-rose-300 ring-1 ring-rose-200' : 'border-stone-300'
                 }`}
               />
@@ -283,7 +315,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               )}
             </div>
 
-            {/* Material Condition / Preparation (Optional) */}
+            {/* Material Condition (Optional) */}
             <div>
               <label htmlFor="condition" className="block text-xs font-semibold text-stone-800 mb-1">
                 Material Condition <span className="text-stone-400 font-normal">(Optional)</span>
@@ -293,23 +325,23 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 type="text"
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
-                placeholder="e.g. Clean & Dry, Rinsed, Baled, Storage Cleared"
-                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
+                placeholder="e.g. Clean & Dry, Rinsed, Baled"
+                className="w-full px-3 py-2 min-h-[40px] text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
               />
             </div>
 
-            {/* Optional Notes / Description */}
+            {/* Optional Description */}
             <div>
               <label htmlFor="description" className="block text-xs font-semibold text-stone-800 mb-1">
-                Additional Notes / Pickup Instructions <span className="text-stone-400 font-normal">(Optional)</span>
+                Description / Pickup Notes <span className="text-stone-400 font-normal">(Optional)</span>
               </label>
               <textarea
                 id="description"
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Specific access hours, pallet availability, or loading dock details..."
-                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
+                placeholder="Access hours, sorting notes, or loading instructions..."
+                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
               />
             </div>
 
@@ -318,13 +350,13 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 min-h-[40px] text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-lg shadow-xs hover:shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4" />
                 <span>Save Listing</span>

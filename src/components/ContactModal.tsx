@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Send, CheckCircle2, MessageSquare, MapPin, Scale, Info } from 'lucide-react';
+import { X, Send, CheckCircle2, MessageSquare, MapPin, Scale, Info, User } from 'lucide-react';
 import { Listing } from '../types';
 import { CATEGORY_META } from './CategoryVisual';
 
@@ -20,22 +20,26 @@ export const ContactModal: React.FC<ContactModalProps> = ({
   const [sentSuccess, setSentSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  // Update default message when listing or inquiry type changes
   useEffect(() => {
     if (listing) {
       setSentSuccess(false);
       setError('');
       if (inquiryType === 'pickup') {
-        setMessage(`Hello, I am interested in collecting the ${listing.quantity} of ${listing.title}. What days and hours are best for pickup at ${listing.location}?`);
+        setMessage(
+          `Hello ${listing.contactPerson}, I am interested in collecting the ${listing.quantity} of ${listing.title}. What days and hours are convenient for pickup at ${listing.location}?`
+        );
       } else if (inquiryType === 'inspection') {
-        setMessage(`Hello, could we inspect the condition of ${listing.title} prior to scheduling transportation?`);
+        setMessage(
+          `Hello ${listing.contactPerson}, could we inspect the condition of ${listing.title} prior to arranging transport?`
+        );
       } else {
-        setMessage(`Hello, regarding the indicative asking price of ${listing.price} for ${listing.title}, would you consider an offer for the entire lot?`);
+        setMessage(
+          `Hello ${listing.contactPerson}, regarding the indicative asking price of ${listing.price} for ${listing.title}, would you be open to confirming pickup for the full lot?`
+        );
       }
     }
   }, [listing, inquiryType]);
 
-  // Handle escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -66,9 +70,10 @@ export const ContactModal: React.FC<ContactModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="contact-modal-title"
+      onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden my-8"
+        className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden my-8 animate-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -82,14 +87,15 @@ export const ContactModal: React.FC<ContactModalProps> = ({
                 Contact Seller
               </h2>
               <p className="text-xs text-stone-500">
-                Direct inquiry for {meta.name}
+                Demo inquiry for {meta.name}
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors cursor-pointer"
+            className="p-2 text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 rounded-lg transition-colors cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -97,34 +103,39 @@ export const ContactModal: React.FC<ContactModalProps> = ({
         </div>
 
         {/* Listing Context Box */}
-        <div className="px-6 pt-4 pb-2 bg-stone-50/70 border-b border-stone-100">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-[#2D6A4F]">
-              {meta.name}
+        <div className="px-6 pt-4 pb-3 bg-stone-50/70 border-b border-stone-100">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs text-stone-500">
+              <span className="font-semibold text-[#2D6A4F]">{meta.name}</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1">
+                <User className="w-3 h-3 text-stone-400" />
+                {listing.contactPerson}
+              </span>
             </div>
             <div className="font-display font-bold text-base text-stone-900">
               {listing.title}
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 pt-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600 pt-0.5">
               <span className="flex items-center gap-1 font-mono-numbers">
                 <Scale className="w-3.5 h-3.5 text-stone-400" />
                 {listing.quantity}
               </span>
-              <span className="flex items-center gap-1 truncate max-w-[200px]">
+              <span className="flex items-center gap-1 truncate max-w-[220px]">
                 <MapPin className="w-3.5 h-3.5 text-stone-400" />
                 {listing.location}
               </span>
-              <span className="font-mono-numbers font-semibold text-stone-900">
+              <span className="font-mono-numbers font-bold text-[#1B4332]">
                 {listing.price}
               </span>
             </div>
           </div>
 
-          {/* Privacy Note: No fake personal numbers */}
-          <div className="mt-3 py-2 px-3 bg-white rounded-lg border border-stone-200/80 text-[11px] text-stone-600 flex items-start gap-2">
+          {/* Privacy Note */}
+          <div className="mt-3 py-2 px-3 bg-white rounded-xl border border-stone-200/80 text-[11px] text-stone-600 flex items-start gap-2">
             <Info className="w-4 h-4 text-[#2D6A4F] shrink-0 mt-0.5" />
             <span>
-              <strong>PBL Demo Note:</strong> To protect privacy and adhere to presentation guidelines, inquiries are routed securely through this simulated hub without exposing personal phone numbers or private emails.
+              <strong>Demo Contact Hub:</strong> Inquiries are simulated locally for presentation without exposing phone numbers or private contact details.
             </span>
           </div>
         </div>
@@ -137,89 +148,72 @@ export const ContactModal: React.FC<ContactModalProps> = ({
             </div>
             <div className="space-y-2">
               <h3 className="font-display font-bold text-lg text-stone-900">
-                Inquiry Successfully Logged!
+                Inquiry Registered in Demo
               </h3>
-              <p className="text-xs text-stone-600 max-w-sm mx-auto leading-relaxed">
-                Your message regarding <strong>{listing.title}</strong> has been registered in this demo session. In a live system, the coordinator at <em>{listing.location}</em> would receive an instant notification.
+              <p className="text-xs sm:text-sm text-stone-600 max-w-sm mx-auto leading-relaxed">
+                Your inquiry for <strong>{listing.title}</strong> ({listing.price}) has been logged locally. Coordinator: <em>{listing.contactPerson}</em> at <em>{listing.location}</em>.
               </p>
             </div>
             <div className="pt-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-6 py-2 text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] rounded-lg transition-colors cursor-pointer"
+                className="px-6 py-2.5 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] rounded-xl transition-colors cursor-pointer"
               >
                 Return to Marketplace
               </button>
             </div>
           </div>
         ) : (
-          /* Contact Form */
           <form onSubmit={handleSend} className="p-6 space-y-4">
             {error && (
-              <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
+              <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200">
                 {error}
               </p>
             )}
 
-            {/* Inquirer Name */}
             <div>
               <label htmlFor="inquirerName" className="block text-xs font-semibold text-stone-800 mb-1">
-                Your Name / Organization <span className="text-stone-400 font-normal">(e.g. Student Recycler, Lab Assistant)</span>
+                Your Name / Group <span className="text-stone-400 font-normal">(Optional)</span>
               </label>
               <input
                 id="inquirerName"
                 type="text"
                 value={inquirerName}
                 onChange={(e) => setInquirerName(e.target.value)}
-                placeholder="e.g. Alex (Materials Workshop)"
-                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
+                placeholder="e.g. Aarav (Campus Eco Club)"
+                className="w-full px-3 py-2 min-h-[40px] text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900"
               />
             </div>
 
-            {/* Inquiry Intent */}
             <div>
               <label className="block text-xs font-semibold text-stone-800 mb-1.5">
                 Inquiry Purpose
               </label>
               <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setInquiryType('pickup')}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-lg border transition-all text-center cursor-pointer ${
-                    inquiryType === 'pickup'
-                      ? 'bg-[#E8F5E9] border-[#2D6A4F] text-[#1B4332] font-semibold'
-                      : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
-                  }`}
-                >
-                  Schedule Pickup
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInquiryType('inspection')}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-lg border transition-all text-center cursor-pointer ${
-                    inquiryType === 'inspection'
-                      ? 'bg-[#E8F5E9] border-[#2D6A4F] text-[#1B4332] font-semibold'
-                      : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
-                  }`}
-                >
-                  Inspect Quality
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInquiryType('pricing')}
-                  className={`py-1.5 px-2 text-xs font-medium rounded-lg border transition-all text-center cursor-pointer ${
-                    inquiryType === 'pricing'
-                      ? 'bg-[#E8F5E9] border-[#2D6A4F] text-[#1B4332] font-semibold'
-                      : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
-                  }`}
-                >
-                  Price / Volume
-                </button>
+                {(
+                  [
+                    { id: 'pickup', label: 'Schedule Pickup' },
+                    { id: 'inspection', label: 'Inspect Quality' },
+                    { id: 'pricing', label: 'Price / Lot Offer' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setInquiryType(item.id)}
+                    className={`py-2 px-2 min-h-[38px] text-xs font-medium rounded-xl border transition-colors text-center cursor-pointer ${
+                      inquiryType === item.id
+                        ? 'bg-[#E8F5E9] border-[#2D6A4F] text-[#1B4332] font-semibold'
+                        : 'bg-white border-stone-200 text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Message Body */}
             <div>
               <label htmlFor="contactMessage" className="block text-xs font-semibold text-stone-800 mb-1">
                 Message to Seller <span className="text-rose-500">*</span>
@@ -229,23 +223,22 @@ export const ContactModal: React.FC<ContactModalProps> = ({
                 rows={3}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 leading-relaxed"
+                className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 leading-relaxed"
                 required
               />
             </div>
 
-            {/* Form Actions */}
             <div className="pt-3 border-t border-stone-200 flex items-center justify-end gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer"
+                className="px-4 py-2 min-h-[40px] text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-lg shadow-xs hover:shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>Send Demo Inquiry</span>

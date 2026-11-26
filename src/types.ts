@@ -1,5 +1,9 @@
 export type CategoryType = 'all' | 'paper' | 'plastic' | 'metal' | 'ewaste';
 
+export type PriceFilterType = 'all' | 'free' | 'paid';
+
+export type SortOption = 'newest' | 'price-asc' | 'name';
+
 export interface Listing {
   id: string;
   title: string;

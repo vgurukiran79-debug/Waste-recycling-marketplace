@@ -11,20 +11,36 @@ import { HowItWorks } from './components/HowItWorks';
 import { Footer } from './components/Footer';
 import { CreateListingModal } from './components/CreateListingModal';
 import { ContactModal } from './components/ContactModal';
+import { ListingDetailModal } from './components/ListingDetailModal';
 import { Listing, CategoryType } from './types';
 import { INITIAL_LISTINGS } from './data/initialListings';
 import { CheckCircle2, X } from 'lucide-react';
 
-const STORAGE_KEY = 'waste_recycling_marketplace_v1';
+const STORAGE_KEY = 'waste_recycling_marketplace_v2';
+const LEGACY_STORAGE_KEY = 'waste_recycling_marketplace_v1';
 
 export default function App() {
   const [listings, setListings] = useState<Listing[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
+      const savedV2 = localStorage.getItem(STORAGE_KEY);
+      if (savedV2) {
+        const parsed = JSON.parse(savedV2);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed;
+        }
+      }
+
+      // Migrate any custom user listings from v1 while refreshing demo listings to ₹
+      const savedV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (savedV1) {
+        const parsedV1 = JSON.parse(savedV1);
+        if (Array.isArray(parsedV1)) {
+          const customListings = parsedV1.filter(
+            (item: Listing) => item && !item.isDemo
+          );
+          if (customListings.length > 0) {
+            return [...customListings, ...INITIAL_LISTINGS];
+          }
         }
       }
     } catch (e) {
@@ -36,6 +52,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryType>('all');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [contactingListing, setContactingListing] = useState<Listing | null>(null);
+  const [inspectingListing, setInspectingListing] = useState<Listing | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Sync listings with localStorage
@@ -60,7 +77,6 @@ export default function App() {
   const handleAddListing = (newListing: Listing) => {
     setListings((prev) => [newListing, ...prev]);
     setToastMessage(`"${newListing.title}" was successfully listed on the marketplace!`);
-    // Ensure the new category is visible if filtered
     if (selectedCategory !== 'all' && selectedCategory !== newListing.category) {
       setSelectedCategory('all');
     }
@@ -74,11 +90,11 @@ export default function App() {
   const handleResetDemoData = () => {
     setListings(INITIAL_LISTINGS);
     setSelectedCategory('all');
-    setToastMessage('Reset marketplace to original initial sample listings.');
+    setToastMessage('Reset marketplace to initial demo listings.');
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAF7] text-stone-800 font-sans">
+    <div className="min-h-screen flex flex-col bg-[#F8FAF7] text-stone-800">
       {/* Top Bar Header */}
       <Header onOpenCreate={() => setIsCreateModalOpen(true)} />
 
@@ -86,6 +102,7 @@ export default function App() {
       <main className="flex-1">
         {/* Section 1: Hero */}
         <Hero
+          listings={listings}
           onOpenCreate={() => setIsCreateModalOpen(true)}
           onSelectCategory={(cat) => setSelectedCategory(cat)}
         />
@@ -97,6 +114,7 @@ export default function App() {
           onSelectCategory={setSelectedCategory}
           onOpenCreate={() => setIsCreateModalOpen(true)}
           onContact={(item) => setContactingListing(item)}
+          onInspect={(item) => setInspectingListing(item)}
           onDeleteListing={handleDeleteListing}
           onResetDemoData={handleResetDemoData}
         />
@@ -115,6 +133,15 @@ export default function App() {
         onAddListing={handleAddListing}
       />
 
+      {/* Listing Detail Modal */}
+      <ListingDetailModal
+        listing={inspectingListing}
+        isOpen={!!inspectingListing}
+        onClose={() => setInspectingListing(null)}
+        onContact={(item) => setContactingListing(item)}
+        onDelete={handleDeleteListing}
+      />
+
       {/* Contact Seller Modal */}
       <ContactModal
         listing={contactingListing}
@@ -124,13 +151,18 @@ export default function App() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 bg-stone-900 text-white rounded-xl shadow-lg text-xs sm:text-sm animate-in fade-in slide-in-from-bottom-2 duration-200 max-w-md">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 bg-stone-900 text-white rounded-xl shadow-lg text-xs sm:text-sm animate-toast-enter max-w-md"
+        >
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="flex-1">{toastMessage}</span>
           <button
+            type="button"
             onClick={() => setToastMessage(null)}
             className="p-1 text-stone-400 hover:text-white rounded transition-colors cursor-pointer"
-            aria-label="Dismiss message"
+            aria-label="Dismiss notification"
           >
             <X className="w-3.5 h-3.5" />
           </button>

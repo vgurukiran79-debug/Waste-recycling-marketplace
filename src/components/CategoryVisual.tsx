@@ -307,12 +307,6 @@ export const CategoryVisual: React.FC<CategoryVisualProps> = ({
           </g>
         )}
       </svg>
-
-      {/* Subtle material stream tag - clean text label without garish pill badges */}
-      <div className="absolute bottom-2.5 left-3 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-md bg-white/90 backdrop-blur-xs text-stone-700 shadow-2xs border border-white/60">
-        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CATEGORY_META[category].accent }} />
-        <span>{CATEGORY_META[category].badge}</span>
-      </div>
     </div>
   );
 };
