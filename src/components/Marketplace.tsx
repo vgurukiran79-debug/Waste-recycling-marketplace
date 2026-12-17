@@ -1,17 +1,36 @@
 import React, { useState, useMemo } from 'react';
-import { Search, X, PlusCircle, RotateCcw } from 'lucide-react';
+import {
+  Search,
+  X,
+  PlusCircle,
+  RotateCcw,
+  LogIn,
+  LogOut,
+  Inbox,
+  CloudUpload,
+} from 'lucide-react';
+import { User } from 'firebase/auth';
 import { Listing, CategoryType, PriceFilterType, SortOption } from '../types';
 import { ListingCard } from './ListingCard';
 import { CATEGORY_META } from './CategoryVisual';
 
 interface MarketplaceProps {
   listings: Listing[];
+  user: User | null;
+  authReady: boolean;
+  demoSeeded: boolean;
+  hasCloudListings: boolean;
+  pendingInquiriesCount: number;
   selectedCategory: CategoryType;
   onSelectCategory: (category: CategoryType) => void;
   onOpenCreate: () => void;
+  onOpenInquiries: () => void;
+  onSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  onSeedDemoToCloud: () => Promise<void>;
   onContact: (listing: Listing) => void;
   onInspect: (listing: Listing) => void;
-  onDeleteListing: (id: string) => void;
+  onDeleteListing: (listing: Listing) => void;
   onResetDemoData: () => void;
 }
 
@@ -24,9 +43,18 @@ function parsePriceValue(priceStr: string): number {
 
 export const Marketplace: React.FC<MarketplaceProps> = ({
   listings,
+  user,
+  authReady,
+  demoSeeded,
+  hasCloudListings,
+  pendingInquiriesCount,
   selectedCategory,
   onSelectCategory,
   onOpenCreate,
+  onOpenInquiries,
+  onSignIn,
+  onSignOut,
+  onSeedDemoToCloud,
   onContact,
   onInspect,
   onDeleteListing,
@@ -35,6 +63,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [priceFilter, setPriceFilter] = useState<PriceFilterType>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [isSeeding, setIsSeeding] = useState(false);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryType, number> = {
@@ -106,6 +135,15 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
     setPriceFilter('all');
   };
 
+  const handleSeedClick = async () => {
+    setIsSeeding(true);
+    try {
+      await onSeedDemoToCloud();
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
   return (
     <section id="marketplace" className="py-12 bg-white border-y border-emerald-200/70">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -119,20 +157,22 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
               Current Recyclable Listings
             </h2>
             <p className="text-sm text-stone-600 max-w-2xl">
-              Browse available lots or add recyclable materials. Sample listings are marked as demo data; new listings stay saved in your browser.
+              Browse available lots or publish recyclable materials to Firebase Firestore. Sample lots are clearly labeled as demo data.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={onResetDemoData}
-              className="inline-flex items-center gap-1.5 py-2 px-3 min-h-[40px] text-xs font-medium text-stone-600 hover:text-stone-900 rounded-xl border border-stone-200 hover:bg-stone-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Reset listings to initial sample demo data"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Demo Data</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {!user && (
+              <button
+                type="button"
+                onClick={onResetDemoData}
+                className="inline-flex items-center gap-1.5 py-2 px-3 min-h-[40px] text-xs font-medium text-stone-600 hover:text-stone-900 rounded-xl border border-stone-200 hover:bg-stone-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                title="Reset listings to initial sample demo data"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Demo Data</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -145,9 +185,73 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
           </div>
         </div>
 
+        {/* Firebase Account & Cloud Sync Strip */}
+        <div className="p-3.5 sm:px-5 rounded-2xl bg-emerald-50/75 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {!authReady ? (
+            <div className="text-xs text-stone-600">Connecting to Firebase Authentication...</div>
+          ) : user ? (
+            <>
+              <div className="text-xs sm:text-sm text-stone-700">
+                Signed in as <strong className="text-stone-900">{user.displayName || user.email}</strong>
+                <span className="mx-2 text-stone-400" aria-hidden="true">·</span>
+                <span className="text-emerald-800 font-medium">
+                  {hasCloudListings ? 'Synced with Firebase Firestore' : 'Cloud ready'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!demoSeeded && !hasCloudListings && (
+                  <button
+                    type="button"
+                    disabled={isSeeding}
+                    onClick={handleSeedClick}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-emerald-900 bg-white hover:bg-emerald-100 border border-emerald-300 rounded-xl transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  >
+                    <CloudUpload className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                    <span>{isSeeding ? 'Importing...' : 'Import Sample Lots to Cloud'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onOpenInquiries}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-stone-800 bg-white hover:bg-stone-50 border border-stone-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Inbox className="w-3.5 h-3.5 text-[#2D6A4F]" />
+                  <span>
+                    My Inquiries{pendingInquiriesCount > 0 ? ` (${pendingInquiriesCount} pending)` : ''}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-medium text-stone-600 hover:text-stone-900 bg-white/80 hover:bg-white border border-stone-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-xs sm:text-sm text-stone-700">
+                Sign in with Google to save listings to <strong className="text-stone-900">Firebase Firestore</strong>, sync across devices, and track pickup inquiries.
+              </div>
+              <button
+                type="button"
+                onClick={() => void onSignIn()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] rounded-xl shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign in with Google</span>
+              </button>
+            </>
+          )}
+        </div>
+
         {/* Colorful Filter Bar & Controls */}
         <div className="bg-gradient-to-r from-emerald-50/75 via-[#F8FAF7] to-amber-50/55 p-3.5 sm:p-4 rounded-2xl border border-emerald-200/70 space-y-3.5">
-          {/* Category Segmented Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {categories.map((cat) => {
               const isActive = selectedCategory === cat.id;
@@ -180,7 +284,6 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             })}
           </div>
 
-          {/* Search, Price Filter & Sorting */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-emerald-200/50">
             <div className="lg:col-span-6 relative">
               <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -252,7 +355,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {userCount > 0 ? `${userCount} custom + ${demoCount} demo data` : `${demoCount} initial demo listings`}
+              {userCount > 0 ? `${userCount} custom + ${demoCount} demo data` : `${demoCount} sample demo listings`}
             </span>
           </div>
 
@@ -274,6 +377,7 @@ export const Marketplace: React.FC<MarketplaceProps> = ({
               <ListingCard
                 key={listing.id}
                 listing={listing}
+                currentUserId={user?.uid}
                 onContact={onContact}
                 onInspect={onInspect}
                 onDelete={onDeleteListing}

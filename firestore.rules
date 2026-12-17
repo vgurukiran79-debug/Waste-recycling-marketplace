@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Validation Blueprint: Listing
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'title',
+          'category',
+          'quantity',
+          'location',
+          'price',
+          'contactPerson',
+          'ownerId',
+          'isDemo',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'category',
+          'quantity',
+          'location',
+          'price',
+          'condition',
+          'description',
+          'contactPerson',
+          'ownerId',
+          'isDemo',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+        data.category is string && data.category.matches('^(paper|plastic|metal|ewaste)$') &&
+        data.quantity is string && data.quantity.size() >= 1 && data.quantity.size() <= 60 &&
+        data.location is string && data.location.size() >= 2 && data.location.size() <= 120 &&
+        data.price is string && data.price.size() >= 1 && data.price.size() <= 60 &&
+        (!('condition' in data) || (data.condition is string && data.condition.size() <= 80)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        data.contactPerson is string && data.contactPerson.size() >= 1 && data.contactPerson.size() <= 80 &&
+        isValidId(data.ownerId) &&
+        data.isDemo is bool &&
+        data.status is string && data.status.matches('^(active|archived)$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Inquiry
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'listingId',
+          'listingTitle',
+          'buyerId',
+          'sellerId',
+          'senderName',
+          'inquiryType',
+          'message',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'listingId',
+          'listingTitle',
+          'buyerId',
+          'sellerId',
+          'senderName',
+          'inquiryType',
+          'message',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.listingId) &&
+        data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 120 &&
+        isValidId(data.buyerId) &&
+        isValidId(data.sellerId) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.inquiryType is string && data.inquiryType.matches('^(pickup|inspection|pricing)$') &&
+        data.message is string && data.message.size() >= 4 && data.message.size() <= 600 &&
+        data.status is string && data.status.matches('^(pending|acknowledged)$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Private UserProfile
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'demoSeeded', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'demoSeeded', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.demoSeeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: listings
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId) && (existing().status == 'active' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().status == 'active' || existing().ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        existing().status == 'active' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().status == 'active' && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'quantity', 'location', 'price', 'condition', 'description', 'updatedAt'])) ||
+          (incoming().status == 'archived' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(listingId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection: inquiries
+    match /inquiries/{inquiryId} {
+      allow get: if isSignedIn() && isValidId(inquiryId) && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/listings/$(incoming().listingId)) &&
+        get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.status == 'active' &&
+        incoming().sellerId == get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        existing().sellerId == request.auth.uid &&
+        existing().status == 'pending' &&
+        incoming().status == 'acknowledged' &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().sellerId == existing().sellerId &&
+        incoming().listingId == existing().listingId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isValidId(inquiryId) && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+    }
+
+    // Collection: users (strictly isolated PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'demoSeeded', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId);
+    }
+  }
+}

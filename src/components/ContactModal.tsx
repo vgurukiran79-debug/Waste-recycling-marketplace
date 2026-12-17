@@ -1,22 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { X, Send, CheckCircle2, MessageSquare, MapPin, Scale, Info, User } from 'lucide-react';
-import { Listing } from '../types';
+import { X, Send, CheckCircle2, MessageSquare, MapPin, Scale, Info, User as UserIcon, LogIn } from 'lucide-react';
+import { User } from 'firebase/auth';
+import { FIELD_LIMITS, InquiryFormData, Listing } from '../types';
 import { CATEGORY_META } from './CategoryVisual';
 
 interface ContactModalProps {
   listing: Listing | null;
   isOpen: boolean;
   onClose: () => void;
+  user: User | null;
+  onSignIn: () => Promise<void>;
+  onSendInquiry: (listing: Listing, formData: InquiryFormData) => Promise<void>;
 }
 
 export const ContactModal: React.FC<ContactModalProps> = ({
   listing,
   isOpen,
   onClose,
+  user,
+  onSignIn,
+  onSendInquiry,
 }) => {
   const [inquirerName, setInquirerName] = useState('');
   const [inquiryType, setInquiryType] = useState<'pickup' | 'inspection' | 'pricing'>('pickup');
   const [message, setMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
   const [sentSuccess, setSentSuccess] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,6 +32,10 @@ export const ContactModal: React.FC<ContactModalProps> = ({
     if (listing) {
       setSentSuccess(false);
       setError('');
+      setIsSending(false);
+      if (user?.displayName && !inquirerName) {
+        setInquirerName(user.displayName);
+      }
       if (inquiryType === 'pickup') {
         setMessage(
           `Hello ${listing.contactPerson}, I am interested in collecting the ${listing.quantity} of ${listing.title}. What days and hours are convenient for pickup at ${listing.location}?`
@@ -38,7 +50,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({
         );
       }
     }
-  }, [listing, inquiryType]);
+  }, [listing, inquiryType, user]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -53,15 +65,32 @@ export const ContactModal: React.FC<ContactModalProps> = ({
   if (!isOpen || !listing) return null;
 
   const meta = CATEGORY_META[listing.category];
+  const isCloudListing = Boolean(listing.ownerId);
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) {
-      setError('Please provide a message for the seller.');
+    const trimmedMessage = message.trim();
+    if (trimmedMessage.length < FIELD_LIMITS.message.min) {
+      setError(`Please enter at least ${FIELD_LIMITS.message.min} characters for your message.`);
       return;
     }
+
     setError('');
-    setSentSuccess(true);
+    setIsSending(true);
+    try {
+      await onSendInquiry(listing, {
+        senderName: inquirerName.trim() || user?.displayName || 'Interested Recycler',
+        inquiryType,
+        message: trimmedMessage,
+      });
+      setSentSuccess(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to send inquiry. Please try again.'
+      );
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -87,7 +116,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({
                 Contact Seller
               </h2>
               <p className="text-xs text-stone-500">
-                Demo inquiry for {meta.name}
+                {isCloudListing ? 'Cloud inquiry for ' : 'Demo inquiry for '}
+                {meta.name}
               </p>
             </div>
           </div>
@@ -109,7 +139,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({
               <span className="font-semibold text-[#2D6A4F]">{meta.name}</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
-                <User className="w-3 h-3 text-stone-400" />
+                <UserIcon className="w-3 h-3 text-stone-400" />
                 {listing.contactPerson}
               </span>
             </div>
@@ -131,11 +161,18 @@ export const ContactModal: React.FC<ContactModalProps> = ({
             </div>
           </div>
 
-          {/* Privacy Note */}
           <div className="mt-3 py-2 px-3 bg-white rounded-xl border border-stone-200/80 text-[11px] text-stone-600 flex items-start gap-2">
             <Info className="w-4 h-4 text-[#2D6A4F] shrink-0 mt-0.5" />
             <span>
-              <strong>Demo Contact Hub:</strong> Inquiries are simulated locally for presentation without exposing phone numbers or private contact details.
+              {isCloudListing && user ? (
+                <>
+                  <strong>Firebase Synced:</strong> This inquiry is saved securely to Firestore so both you and the seller can track it in <em>My Inquiries</em> without exposing phone numbers.
+                </>
+              ) : (
+                <>
+                  <strong>Privacy Note:</strong> Inquiries stay inside this hub without exposing personal phone numbers or private emails.
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -148,10 +185,10 @@ export const ContactModal: React.FC<ContactModalProps> = ({
             </div>
             <div className="space-y-2">
               <h3 className="font-display font-bold text-lg text-stone-900">
-                Inquiry Registered in Demo
+                {isCloudListing && user ? 'Inquiry Saved to Firestore' : 'Inquiry Registered'}
               </h3>
               <p className="text-xs sm:text-sm text-stone-600 max-w-sm mx-auto leading-relaxed">
-                Your inquiry for <strong>{listing.title}</strong> ({listing.price}) has been logged locally. Coordinator: <em>{listing.contactPerson}</em> at <em>{listing.location}</em>.
+                Your inquiry for <strong>{listing.title}</strong> ({listing.price}) has been logged for <em>{listing.contactPerson}</em> at <em>{listing.location}</em>.
               </p>
             </div>
             <div className="pt-2">
@@ -166,6 +203,20 @@ export const ContactModal: React.FC<ContactModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSend} className="p-6 space-y-4">
+            {isCloudListing && !user && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+                <span>Sign in with Google to send this inquiry to the cloud seller.</span>
+                <button
+                  type="button"
+                  onClick={() => void onSignIn()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign in</span>
+                </button>
+              </div>
+            )}
+
             {error && (
               <p className="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-200">
                 {error}
@@ -179,6 +230,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({
               <input
                 id="inquirerName"
                 type="text"
+                maxLength={FIELD_LIMITS.senderName.max}
                 value={inquirerName}
                 onChange={(e) => setInquirerName(e.target.value)}
                 placeholder="e.g. Aarav (Campus Eco Club)"
@@ -221,6 +273,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({
               <textarea
                 id="contactMessage"
                 rows={3}
+                maxLength={FIELD_LIMITS.message.max}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 className="w-full px-3 py-2 text-sm bg-white border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2D6A4F] text-stone-900 leading-relaxed"
@@ -232,16 +285,24 @@ export const ContactModal: React.FC<ContactModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={isSending}
                 className="px-4 py-2 min-h-[40px] text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
+                disabled={isSending || (isCloudListing && !user)}
+                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] disabled:opacity-60 rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
               >
                 <Send className="w-4 h-4" />
-                <span>Send Demo Inquiry</span>
+                <span>
+                  {isSending
+                    ? 'Sending...'
+                    : isCloudListing && user
+                      ? 'Send Cloud Inquiry'
+                      : 'Send Demo Inquiry'}
+                </span>
               </button>
             </div>
           </form>

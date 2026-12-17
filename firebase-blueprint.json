@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "Listing": {
+      "title": "Listing",
+      "description": "A recyclable material listing on the Waste Recycling Marketplace.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120,
+          "description": "Short descriptive title for the recyclable material lot."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["paper", "plastic", "metal", "ewaste"],
+          "pattern": "^(paper|plastic|metal|ewaste)$",
+          "description": "Recyclable material category."
+        },
+        "quantity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Quantity or weight available."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Collection depot or locality."
+        },
+        "price": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Indicative asking price in Rupees (₹) or Free Pickup."
+        },
+        "condition": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional preparation or cleanliness state."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional pickup notes and material details."
+        },
+        "contactPerson": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public contributor display name or depot label (no PII)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated user who created the listing."
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Whether this listing was seeded as sample demo data."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "pattern": "^(active|archived)$",
+          "description": "Listing lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when listing was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when listing was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "quantity",
+        "location",
+        "price",
+        "contactPerson",
+        "ownerId",
+        "isDemo",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "A pickup, inspection, or pricing inquiry sent by an authenticated user for a listing.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the target listing."
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot title of the listing."
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user sending the inquiry."
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the listing owner."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name or group name of the sender."
+        },
+        "inquiryType": {
+          "type": "string",
+          "enum": ["pickup", "inspection", "pricing"],
+          "pattern": "^(pickup|inspection|pricing)$",
+          "description": "Purpose of the inquiry."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 600,
+          "description": "Inquiry message body."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "acknowledged"],
+          "pattern": "^(pending|acknowledged)$",
+          "description": "Inquiry acknowledgment state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when inquiry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when inquiry was last updated."
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "buyerId",
+        "sellerId",
+        "senderName",
+        "inquiryType",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account metadata (strictly owner-only access).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Private user email address."
+        },
+        "demoSeeded": {
+          "type": "boolean",
+          "description": "Tracks whether this user has seeded sample demo listings once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "demoSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Shared recyclable waste listings created by authenticated users."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Direct pickup and inspection inquiries linked to active listings."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user preferences and demo-seeding state isolated per user."
+    }
+  }
+}

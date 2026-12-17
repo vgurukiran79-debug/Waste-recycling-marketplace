@@ -5,18 +5,35 @@ import { CategoryVisual, CATEGORY_META } from './CategoryVisual';
 
 interface ListingCardProps {
   listing: Listing;
+  currentUserId?: string;
   onContact: (listing: Listing) => void;
   onInspect: (listing: Listing) => void;
-  onDelete?: (id: string) => void;
+  onDelete?: (listing: Listing) => void;
 }
 
 export const ListingCard: React.FC<ListingCardProps> = ({
   listing,
+  currentUserId,
   onContact,
   onInspect,
   onDelete,
 }) => {
   const meta = CATEGORY_META[listing.category];
+
+  const canDelete = Boolean(
+    onDelete &&
+      (listing.ownerId
+        ? currentUserId && listing.ownerId === currentUserId
+        : !listing.isDemo)
+  );
+
+  const sourceLabel = listing.isDemo
+    ? 'Demo data'
+    : listing.ownerId
+      ? currentUserId && listing.ownerId === currentUserId
+        ? 'Your cloud listing'
+        : 'Cloud listing'
+      : 'Local listing';
 
   const formatTime = (ts: number) => {
     const diffHours = Math.round((Date.now() - ts) / (1000 * 60 * 60));
@@ -30,10 +47,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({
     <article
       className={`group bg-white rounded-2xl border ${meta.colorBorder} shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 flex flex-col overflow-hidden`}
     >
-      {/* Top Category Color Accent Line */}
       <div className="h-1 w-full" style={{ backgroundColor: meta.accent }} />
 
-      {/* Realistic Material Photo - clickable to inspect */}
       <button
         type="button"
         onClick={() => onInspect(listing)}
@@ -43,23 +58,20 @@ export const ListingCard: React.FC<ListingCardProps> = ({
         <CategoryVisual category={listing.category} className="h-40 w-full" />
       </button>
 
-      {/* Card Content Area */}
       <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
         <div className="space-y-1.5">
-          {/* Unboxed Metadata Line */}
           <div className="flex items-center gap-1.5 text-xs text-stone-500 font-medium truncate">
             <span className={`font-semibold shrink-0 ${meta.colorText}`}>
               {meta.name}
             </span>
             <span aria-hidden="true">·</span>
             <span className={listing.isDemo ? 'text-stone-500 shrink-0' : 'text-[#2D6A4F] font-semibold shrink-0'}>
-              {listing.isDemo ? 'Demo data' : 'Your listing'}
+              {sourceLabel}
             </span>
             <span aria-hidden="true">·</span>
             <span className="text-stone-400 truncate">{formatTime(listing.createdAt)}</span>
           </div>
 
-          {/* Title */}
           <h3 className="font-display font-bold text-base text-stone-900 leading-snug">
             <button
               type="button"
@@ -70,13 +82,11 @@ export const ListingCard: React.FC<ListingCardProps> = ({
             </button>
           </h3>
 
-          {/* Description */}
           <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed">
             {listing.description || listing.condition || 'Available for local collection or reuse.'}
           </p>
         </div>
 
-        {/* Quantities & Location Rows */}
         <div className="pt-2.5 border-t border-stone-100 space-y-1.5 text-xs">
           <div className="flex items-center justify-between text-stone-700 gap-2">
             <span className="text-stone-500 flex items-center gap-1.5 shrink-0">
@@ -99,7 +109,6 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </div>
         </div>
 
-        {/* Pricing & Contact Footer */}
         <div className="pt-3 border-t border-stone-100 flex items-end justify-between gap-2.5">
           <div className="min-w-0">
             <span className="text-[11px] font-medium text-stone-500 block">
@@ -111,10 +120,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            {!listing.isDemo && onDelete && (
+            {canDelete && (
               <button
                 type="button"
-                onClick={() => onDelete(listing.id)}
+                onClick={() => onDelete?.(listing)}
                 className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center text-stone-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                 title="Delete listing"
                 aria-label={`Delete listing ${listing.title}`}

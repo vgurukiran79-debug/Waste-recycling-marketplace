@@ -5,14 +5,16 @@ import { CategoryVisual, CATEGORY_META } from './CategoryVisual';
 
 interface ListingDetailModalProps {
   listing: Listing | null;
+  currentUserId?: string;
   isOpen: boolean;
   onClose: () => void;
   onContact: (listing: Listing) => void;
-  onDelete?: (id: string) => void;
+  onDelete?: (listing: Listing) => void;
 }
 
 export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
   listing,
+  currentUserId,
   isOpen,
   onClose,
   onContact,
@@ -31,6 +33,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
   if (!isOpen || !listing) return null;
 
   const meta = CATEGORY_META[listing.category];
+  const canDelete = Boolean(
+    onDelete &&
+      (listing.ownerId
+        ? currentUserId && listing.ownerId === currentUserId
+        : !listing.isDemo)
+  );
 
   const formatDate = (ts: number) => {
     return new Date(ts).toLocaleDateString('en-IN', {
@@ -52,7 +60,6 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
         className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-stone-200 overflow-hidden my-8 animate-modal-enter"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Visual Banner */}
         <div className="relative">
           <CategoryVisual category={listing.category} className="h-44 w-full rounded-t-2xl" />
           <button
@@ -65,14 +72,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-6 space-y-5">
-          {/* Unboxed Metadata */}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-medium">
               <span className={`font-semibold ${meta.colorText}`}>{meta.name}</span>
               <span aria-hidden="true">·</span>
-              <span>{listing.isDemo ? 'Demo data' : 'Your listing'}</span>
+              <span>{listing.isDemo ? 'Demo data' : listing.ownerId ? 'Cloud listing' : 'Local listing'}</span>
               <span aria-hidden="true">·</span>
               <span>Posted {formatDate(listing.createdAt)}</span>
             </div>
@@ -82,12 +87,10 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
             </h2>
           </div>
 
-          {/* Description */}
           <p className="text-sm text-stone-600 leading-relaxed">
             {listing.description || 'Clean recyclable material available for local pickup or reuse.'}
           </p>
 
-          {/* Key Specifications List */}
           <div className="bg-[#F8FAF7] rounded-xl border border-stone-200/80 divide-y divide-stone-200/70 text-xs sm:text-sm">
             <div className="flex items-center justify-between px-4 py-2.5 gap-4">
               <span className="text-stone-500 flex items-center gap-2">
@@ -142,13 +145,12 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Actions */}
           <div className="pt-1 flex items-center justify-between gap-3">
-            {!listing.isDemo && onDelete ? (
+            {canDelete ? (
               <button
                 type="button"
                 onClick={() => {
-                  onDelete(listing.id);
+                  onDelete?.(listing);
                   onClose();
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-xl transition-colors cursor-pointer"
@@ -158,7 +160,7 @@ export const ListingDetailModal: React.FC<ListingDetailModalProps> = ({
               </button>
             ) : (
               <span className="text-xs text-stone-400">
-                Sample demo record
+                {listing.isDemo ? 'Sample demo record' : 'Read-only listing'}
               </span>
             )}
 

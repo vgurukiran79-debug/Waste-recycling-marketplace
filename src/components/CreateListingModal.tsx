@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, AlertCircle, PlusCircle, Package } from 'lucide-react';
-import { Listing } from '../types';
+import { X, CheckCircle2, AlertCircle, PlusCircle, Package, LogIn } from 'lucide-react';
+import { User } from 'firebase/auth';
+import { FIELD_LIMITS } from '../types';
+import { CreateListingPayload } from '../services/firestoreService';
 
 interface CreateListingModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddListing: (listing: Listing) => void;
+  user: User | null;
+  onSignIn: () => Promise<void>;
+  onCreateListing: (payload: CreateListingPayload) => Promise<void>;
 }
 
 const PRICE_PRESETS = ['Free / Pickup Only', '₹250 total', '₹500 total', '₹25 / kg'];
@@ -13,7 +17,9 @@ const PRICE_PRESETS = ['Free / Pickup Only', '₹250 total', '₹500 total', '�
 export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   isOpen,
   onClose,
-  onAddListing,
+  user,
+  onSignIn,
+  onCreateListing,
 }) => {
   const [materialType, setMaterialType] = useState<'paper' | 'plastic' | 'metal' | 'ewaste'>('paper');
   const [title, setTitle] = useState('');
@@ -24,11 +30,15 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
   const [description, setDescription] = useState('');
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setErrors({});
+      setSubmitError('');
+      setIsSubmitting(false);
       setSubmittedSuccess(false);
     }
   }, [isOpen]);
@@ -56,64 +66,90 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
 
   const validate = () => {
     const newErrors: Record<string, string> = {};
+    const t = title.trim();
+    const q = quantity.trim();
+    const l = location.trim();
+    const p = price.trim();
 
-    if (!title.trim()) {
+    if (!t) {
       newErrors.title = 'Title / material summary is required.';
-    } else if (title.trim().length < 4) {
-      newErrors.title = 'Title must be at least 4 characters.';
+    } else if (t.length < FIELD_LIMITS.title.min) {
+      newErrors.title = `Title must be at least ${FIELD_LIMITS.title.min} characters.`;
+    } else if (t.length > FIELD_LIMITS.title.max) {
+      newErrors.title = `Title must be under ${FIELD_LIMITS.title.max} characters.`;
     }
 
-    if (!quantity.trim()) {
+    if (!q) {
       newErrors.quantity = 'Quantity is required (e.g. 50 kg, 20 boxes).';
+    } else if (q.length > FIELD_LIMITS.quantity.max) {
+      newErrors.quantity = `Quantity must be under ${FIELD_LIMITS.quantity.max} characters.`;
     }
 
-    if (!location.trim()) {
-      newErrors.location = 'Location or campus collection point is required.';
+    if (!l) {
+      newErrors.location = 'Location or collection point is required.';
+    } else if (l.length < FIELD_LIMITS.location.min) {
+      newErrors.location = `Location must be at least ${FIELD_LIMITS.location.min} characters.`;
+    } else if (l.length > FIELD_LIMITS.location.max) {
+      newErrors.location = `Location must be under ${FIELD_LIMITS.location.max} characters.`;
     }
 
-    if (!price.trim()) {
+    if (!p) {
       newErrors.price = 'Indicative asking price is required (e.g. ₹500 total, ₹20 / kg, or Free).';
+    } else if (p.length > FIELD_LIMITS.price.max) {
+      newErrors.price = `Price must be under ${FIELD_LIMITS.price.max} characters.`;
+    }
+
+    if (condition.trim().length > FIELD_LIMITS.condition.max) {
+      newErrors.condition = `Condition must be under ${FIELD_LIMITS.condition.max} characters.`;
+    }
+
+    if (description.trim().length > FIELD_LIMITS.description.max) {
+      newErrors.description = `Description must be under ${FIELD_LIMITS.description.max} characters.`;
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
 
     if (!validate()) {
       return;
     }
 
-    const newListing: Listing = {
-      id: `user-${Date.now()}`,
-      title: title.trim(),
-      category: materialType,
-      quantity: quantity.trim(),
-      location: location.trim(),
-      price: normalizeRupeePrice(price),
-      condition: condition.trim() || undefined,
-      description: description.trim() || undefined,
-      contactPerson: 'Community Contributor',
-      isDemo: false,
-      createdAt: Date.now(),
-    };
+    setIsSubmitting(true);
+    try {
+      await onCreateListing({
+        title: title.trim(),
+        category: materialType,
+        quantity: quantity.trim(),
+        location: location.trim(),
+        price: normalizeRupeePrice(price),
+        condition: condition.trim() || undefined,
+        description: description.trim() || undefined,
+      });
 
-    onAddListing(newListing);
-    setSubmittedSuccess(true);
+      setSubmittedSuccess(true);
+      setTitle('');
+      setQuantity('');
+      setLocation('');
+      setPrice('');
+      setCondition('');
+      setDescription('');
 
-    setTitle('');
-    setQuantity('');
-    setLocation('');
-    setPrice('');
-    setCondition('');
-    setDescription('');
-
-    setTimeout(() => {
-      onClose();
-      setSubmittedSuccess(false);
-    }, 1200);
+      setTimeout(() => {
+        onClose();
+        setSubmittedSuccess(false);
+      }, 1200);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to save listing. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -139,7 +175,9 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 List Recyclable Waste
               </h2>
               <p className="text-xs text-stone-500">
-                Add materials in ₹ for local reuse, collection, or recycling
+                {user
+                  ? 'Published directly to Firebase Firestore'
+                  : 'Saved locally (or sign in with Google to publish to Cloud)'}
               </p>
             </div>
           </div>
@@ -165,16 +203,32 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 Listing Created Successfully
               </h3>
               <p className="text-xs text-stone-600 max-w-xs mx-auto">
-                Saved to your browser storage. It is now live on the marketplace feed.
+                {user
+                  ? 'Saved to Firebase Firestore and synced live on the marketplace.'
+                  : 'Saved to your browser storage. Sign in with Google anytime to sync to Firebase.'}
               </p>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            {Object.keys(errors).length > 0 && (
+            {!user && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-3">
+                <span>Sign in with Google to publish to Firebase Firestore across devices.</span>
+                <button
+                  type="button"
+                  onClick={() => void onSignIn()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2D6A4F] hover:bg-[#1B4332] text-white font-semibold rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign in</span>
+                </button>
+              </div>
+            )}
+
+            {(Object.keys(errors).length > 0 || submitError) && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                <span>Please complete the required fields highlighted below.</span>
+                <span>{submitError || 'Please complete the required fields highlighted below.'}</span>
               </div>
             )}
 
@@ -204,6 +258,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <input
                 id="listingTitle"
                 type="text"
+                maxLength={FIELD_LIMITS.title.max}
                 value={title}
                 aria-invalid={Boolean(errors.title)}
                 onChange={(e) => {
@@ -229,6 +284,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 <input
                   id="quantity"
                   type="text"
+                  maxLength={FIELD_LIMITS.quantity.max}
                   value={quantity}
                   aria-invalid={Boolean(errors.quantity)}
                   onChange={(e) => {
@@ -252,6 +308,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                 <input
                   id="price"
                   type="text"
+                  maxLength={FIELD_LIMITS.price.max}
                   value={price}
                   aria-invalid={Boolean(errors.price)}
                   onChange={(e) => {
@@ -299,6 +356,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <input
                 id="location"
                 type="text"
+                maxLength={FIELD_LIMITS.location.max}
                 value={location}
                 aria-invalid={Boolean(errors.location)}
                 onChange={(e) => {
@@ -323,6 +381,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <input
                 id="condition"
                 type="text"
+                maxLength={FIELD_LIMITS.condition.max}
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
                 placeholder="e.g. Clean & Dry, Rinsed, Baled"
@@ -338,6 +397,7 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <textarea
                 id="description"
                 rows={2}
+                maxLength={FIELD_LIMITS.description.max}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Access hours, sorting notes, or loading instructions..."
@@ -350,16 +410,18 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={isSubmitting}
                 className="px-4 py-2 min-h-[40px] text-sm font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 px-5 py-2 min-h-[40px] text-sm font-semibold text-white bg-[#2D6A4F] hover:bg-[#1B4332] active:bg-[#153427] disabled:opacity-60 rounded-xl shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D6A4F] cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>Save Listing</span>
+                <span>{isSubmitting ? 'Saving...' : user ? 'Publish to Cloud' : 'Save Listing'}</span>
               </button>
             </div>
           </form>
